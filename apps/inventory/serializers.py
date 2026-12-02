@@ -104,6 +104,9 @@ class ReturnReadSerializer(serializers.ModelSerializer):
 
 
 class ReturnCreateSerializer(serializers.ModelSerializer):
+    quantity = serializers.IntegerField(min_value=1)
+    reason = serializers.CharField(required=False, allow_blank=True, default="", max_length=1000)
+
     class Meta:
         model = Return
         fields = ["sales_order", "product", "quantity", "reason"]

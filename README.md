@@ -261,9 +261,9 @@ uv run pytest -v
 - `config/settings/test.py` points the cache and Celery result backend at in-process backends (`LocMemCache`, `cache+memory://`), so the suite needs no real Redis and `CELERY_TASK_ALWAYS_EAGER=True` runs tasks inline with no broker or worker required.
 - Most tests use the `db` fixture, wrapping each test in a transaction rolled back afterward. A handful (the two concurrency tests, one caching test, one task test) opt into `django_db(transaction=True)` since they need real commits: `transaction.on_commit(...)` callbacks and `live_server`'s cross-connection visibility both require it.
 
-32 tests: role based access control, the atomic/idempotent transaction guarantee, cache hit/miss/isolation/rollback-safety, throttling, Celery task correctness (including the on-commit-gates-dispatch guarantee), rejection of sales orders that list the same product twice, and 2 real concurrency tests against a `live_server`.
+47 tests: role based access control, the atomic/idempotent transaction guarantee, cache hit/miss/isolation/rollback-safety, throttling, Celery task correctness (including the on-commit-gates-dispatch guarantee), rejection of sales orders that list the same product twice, validation of return requests and 404s for unknown order IDs, and 2 real concurrency tests against a `live_server`.
 
-Last full run: 32 passed in about 2 minutes against PostgreSQL 16 (2 Dec 2026).
+Last full run: 47 passed in about 2 minutes against PostgreSQL 16 (2 Dec 2026).
 
 ## Deployment (optional)
 

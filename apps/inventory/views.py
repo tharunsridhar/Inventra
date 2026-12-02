@@ -5,6 +5,7 @@ import django_filters
 import structlog
 from django.conf import settings
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -123,7 +124,7 @@ class PurchaseOrderViewSet(ScopedByActionThrottleMixin, DateRangeFilterMixin, vi
             # db.query(PurchaseOrder)...with_for_update(), just spelled with
             # the ORM's select_for_update() instead of raw SQLAlchemy Core.
             lock_wait_start = time.monotonic()
-            po = PurchaseOrder.objects.select_for_update().get(pk=pk)
+            po = get_object_or_404(PurchaseOrder.objects.select_for_update(), pk=pk)
             lock_wait_ms = (time.monotonic() - lock_wait_start) * 1000
             if po.status == PurchaseOrderStatus.RECEIVED:
                 logger.info("idempotent_replay_409", action="receive", order_id=str(po.id), actor_id=str(request.user.id), role=request.user.role)
@@ -236,7 +237,7 @@ class SalesOrderViewSet(ScopedByActionThrottleMixin, DateRangeFilterMixin, views
         with transaction.atomic():
             lock_wait_start = time.monotonic()
             so_qs = SalesOrder.objects.select_for_update() if locking else SalesOrder.objects
-            so = so_qs.get(pk=pk)
+            so = get_object_or_404(so_qs, pk=pk)
             lock_wait_ms = (time.monotonic() - lock_wait_start) * 1000
             if so.status == SalesOrderStatus.COMPLETED:
                 logger.info("idempotent_replay_409", action="complete", order_id=str(so.id), actor_id=str(request.user.id), role=request.user.role)
@@ -327,16 +328,19 @@ class ReturnViewSet(ScopedByActionThrottleMixin, viewsets.ModelViewSet):
         return qs
 
     def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
         with transaction.atomic():
             # lock the sales order so two concurrent return requests against
             # it can't both compute the same "remaining reservable quantity"
             # and both pass
-            so = SalesOrder.objects.select_for_update().get(pk=request.data.get("sales_order"))
+            so = SalesOrder.objects.select_for_update().get(pk=data["sales_order"].pk)
             if so.status != SalesOrderStatus.COMPLETED:
                 return Response({"detail": "Returns can only be filed against a completed sales order"}, status=status.HTTP_400_BAD_REQUEST)
 
-            product_id = request.data.get("product")
-            quantity = int(request.data.get("quantity", 0))
+            product_id = data["product"].pk
+            quantity = data["quantity"]
             sold_quantity = sum(i.quantity for i in so.items.filter(product_id=product_id))
             if sold_quantity == 0:
                 return Response({"detail": "This product was not part of the original sales order"}, status=status.HTTP_400_BAD_REQUEST)
@@ -352,7 +356,7 @@ class ReturnViewSet(ScopedByActionThrottleMixin, viewsets.ModelViewSet):
 
             ret = Return.objects.create(
                 sales_order=so, product_id=product_id, quantity=quantity,
-                reason=request.data.get("reason", ""), created_by=request.user,
+                reason=data["reason"], created_by=request.user,
             )
         return Response(ReturnReadSerializer(ret).data, status=status.HTTP_201_CREATED)
 
@@ -360,7 +364,7 @@ class ReturnViewSet(ScopedByActionThrottleMixin, viewsets.ModelViewSet):
     def approve(self, request, pk=None):
         with transaction.atomic():
             lock_wait_start = time.monotonic()
-            ret = Return.objects.select_for_update().get(pk=pk)
+            ret = get_object_or_404(Return.objects.select_for_update(), pk=pk)
             lock_wait_ms = (time.monotonic() - lock_wait_start) * 1000
             if ret.status == ReturnStatus.APPROVED:
                 logger.info("idempotent_replay_409", action="approve", order_id=str(ret.id), actor_id=str(request.user.id), role=request.user.role)
