@@ -84,6 +84,8 @@ class SalesOrderWriteSerializer(serializers.Serializer):
         if not value:
             raise serializers.ValidationError("At least one item is required")
         product_ids = [item["product_id"] for item in value]
+        if len(set(product_ids)) != len(product_ids):
+            raise serializers.ValidationError("Each product can appear only once; combine the quantities")
         active_ids = set(Product.objects.filter(id__in=product_ids, is_active=True).values_list("id", flat=True))
         missing = set(product_ids) - active_ids
         if missing:
