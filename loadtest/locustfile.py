@@ -1,4 +1,4 @@
-"""Load test scenarios for Phase 6 of inventra-v2-spec.md.
+"""Load test scenarios for Phase 6 of the v2 work.
 
     uv run python manage.py generate_loadtest_tokens   # once, or whenever the pool needs resizing
     uv run locust -f loadtest/locustfile.py --host http://localhost:8000 StockMutator

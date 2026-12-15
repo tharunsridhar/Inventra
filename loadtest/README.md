@@ -1,6 +1,6 @@
 # Load testing
 
-Phase 6 of `inventra-v2-spec.md`. Locust scenarios against a running API,
+Locust scenarios against a running API,
 plus how to measure the one thing Locust itself can't tell you: whether the
 `StockMutator` scenario actually oversold anything.
 
